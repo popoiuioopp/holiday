@@ -80,6 +80,19 @@
   .u-item .n{color:var(--muted);font-size:.78rem}
   .u-item .in{color:var(--accent2);font-size:.72rem;margin-top:4px}
   .u-item.leave .in{color:var(--leave)}
+  .work{width:100%;max-width:560px;margin-top:16px;background:rgba(56,189,248,.1);
+    border:1px solid rgba(56,189,248,.45);border-radius:20px;padding:20px 22px;text-align:center}
+  .work .label{color:#7dd3fc}
+  .work .big{font-size:3rem;font-weight:800;line-height:1.1;margin:6px 0 2px;font-variant-numeric:tabular-nums}
+  .work .big small{font-size:1rem;font-weight:600;color:var(--muted);margin-left:6px}
+  .work .meta{color:var(--muted);font-size:.85rem}
+  .bar{height:8px;border-radius:999px;background:rgba(0,0,0,.3);overflow:hidden;margin:14px 0 6px}
+  .bar > div{height:100%;background:linear-gradient(90deg,var(--accent2),var(--accent))}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:14px}
+  .chip{font-size:.75rem;padding:4px 9px;border-radius:999px;border:1px solid rgba(56,189,248,.45);
+    background:rgba(56,189,248,.12);font-variant-numeric:tabular-nums}
+  .chip.done{opacity:.4;text-decoration:line-through}
+  .chip.today{background:var(--accent2);color:#0b1020;font-weight:700}
   .foot{color:var(--muted);font-size:.75rem;margin-top:28px;text-align:center;max-width:560px}
   code{background:rgba(0,0,0,.3);padding:1px 6px;border-radius:6px}
 </style>
@@ -89,6 +102,7 @@
   <div class="sub">Countdown to your next day off</div>
 
   <div class="hero" id="hero"></div>
+  <div class="work" id="workBox" hidden></div>
   <div class="event-stack" id="eventHero" hidden></div>
 
   <div class="panel">
@@ -155,6 +169,17 @@ const DEFAULT_PAID_LEAVE = [
 // เหตุการณ์สำคัญ (ไม่ใช่วันหยุด แต่แสดงในการนับถอยหลังด้วย)
 const DEFAULT_EVENTS = [
   { date: '2026-11-30', title: '📝 ยื่นใบลาออก (Submit quitting letter)' },
+];
+
+// วันทำงานที่เหลือ (วงกลมสีฟ้าในปฏิทิน) — นับเฉพาะวันที่อยู่ในรายการนี้
+const WORK_DAYS = [
+  // November
+  '2026-11-27','2026-11-30',
+  // December
+  '2026-12-01','2026-12-02','2026-12-03','2026-12-04',
+  '2026-12-11','2026-12-12',
+  '2026-12-14','2026-12-15','2026-12-16','2026-12-17','2026-12-18',
+  '2026-12-21','2026-12-22','2026-12-23','2026-12-24',
 ];
 
 /* ========================================================================= */
@@ -259,6 +284,34 @@ function renderHero(){
     </div>`;
 }
 
+function renderWorkDays(){
+  const box = document.getElementById('workBox');
+  const days = [...new Set(WORK_DAYS)].sort();
+  if(days.length === 0){ box.hidden = true; return; }
+  box.hidden = false;
+  const t = todayMidnight();
+  const left = days.filter(d=> toDate(d) >= t); // วันนี้ยังนับอยู่ถ้าเป็นวันทำงาน
+  const done = days.length - left.length;
+  const pct = Math.round(done / days.length * 100);
+  const isToday = d => toDate(d).getTime() === t.getTime();
+  const last = days[days.length-1];
+  let meta;
+  if(left.length === 0) meta = '🎉 ทำงานครบแล้ว!';
+  else if(isToday(left[0])) meta = `วันนี้เป็นวันทำงาน · วันสุดท้าย: ${fmt(last)}`;
+  else meta = `วันทำงานถัดไป: ${fmt(left[0])}<br>วันสุดท้าย: ${fmt(last)}`;
+  box.innerHTML = `
+    <div class="label">💼 วันทำงานที่เหลือ (Working days left)</div>
+    <div class="big">${left.length}<small>/ ${days.length} วัน</small></div>
+    <div class="meta">${meta}</div>
+    <div class="bar"><div style="width:${pct}%"></div></div>
+    <div class="meta">ผ่านไปแล้ว ${done} วัน (${pct}%)</div>
+    <div class="chips">${days.map(d=>{
+      const dt = toDate(d);
+      const cls = isToday(d) ? 'today' : dt < t ? 'done' : '';
+      return `<span class="chip ${cls}">${dt.getDate()} ${THAI_MONTHS[dt.getMonth()]}</span>`;
+    }).join('')}</div>`;
+}
+
 function renderLeaveList(){
   const ul = document.getElementById('leaveList');
   const t = todayMidnight();
@@ -355,10 +408,16 @@ function renderUpcoming(){
   }).join('');
 }
 
-function tick(){ renderHero(); renderEventHero(); }
+let lastDay = todayMidnight().getTime();
+function tick(){
+  renderHero(); renderEventHero();
+  const d = todayMidnight().getTime();
+  if(d !== lastDay){ lastDay = d; renderWorkDays(); renderUpcoming(); }
+}
 
 function renderAll(){
   renderHero();
+  renderWorkDays();
   renderEventHero();
   renderEventList();
   renderLeaveList();
